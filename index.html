@@ -1,0 +1,866 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  
+  <!-- Meta tags para funcionar como Web App nativo no iPhone (Safari -> Adicionar à Tela de Início) -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Glow Up 90 Dias" />
+  <meta name="theme-color" content="#f2f2f7" id="theme-color-meta" />
+  
+  <title>Glow Up 90 Dias — Widget iOS</title>
+  
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Fonte Inter (próxima à SF Pro da Apple) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Configurações base e tipografia estilo iOS */
+    :root {
+      --bg-page: #f2f2f7;
+      --bg-card: #ffffff;
+      --bg-subtle: #f2f2f7;
+      --text-primary: #1c1c1e;
+      --text-secondary: #8e8e93;
+      --border-color: rgba(60, 60, 67, 0.12);
+      --ring-track: #e5e5ea;
+      --accent: #34c759;
+      --accent-soft: rgba(52, 199, 89, 0.14);
+      --card-shadow: 0 12px 32px rgba(0, 0, 0, 0.06);
+      --glass-blur: none;
+    }
+
+    /* Tema Escuro (iOS Dark Mode) */
+    [data-theme="escuro"] {
+      --bg-page: #000000;
+      --bg-card: #1c1c1e;
+      --bg-subtle: #2c2c2e;
+      --text-primary: #f5f5f7;
+      --text-secondary: #8e8e93;
+      --border-color: rgba(255, 255, 255, 0.1);
+      --ring-track: #2c2c2e;
+      --accent: #30d158;
+      --accent-soft: rgba(48, 209, 88, 0.18);
+      --card-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+      --glass-blur: none;
+    }
+
+    /* Tema Vidro (Glassmorphism iOS) */
+    [data-theme="vidro"] {
+      --bg-page: linear-gradient(135deg, #c3dafe 0%, #e9d5ff 48%, #fbcfe8 100%);
+      --bg-card: rgba(255, 255, 255, 0.52);
+      --bg-subtle: rgba(255, 255, 255, 0.45);
+      --text-primary: #18181b;
+      --text-secondary: #52525b;
+      --border-color: rgba(255, 255, 255, 0.65);
+      --ring-track: rgba(255, 255, 255, 0.65);
+      --accent: #10b981;
+      --accent-soft: rgba(16, 185, 129, 0.18);
+      --card-shadow: 0 20px 45px rgba(31, 38, 135, 0.14);
+      --glass-blur: blur(24px) saturate(160%);
+    }
+
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", sans-serif;
+      background: var(--bg-page);
+      color: var(--text-primary);
+      min-height: 100vh;
+      min-height: 100dvh;
+      margin: 0;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: max(1rem, env(safe-area-inset-top)) 1rem max(1.5rem, env(safe-area-inset-bottom));
+      transition: background 0.35s ease, color 0.35s ease;
+    }
+
+    .ios-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      box-shadow: var(--card-shadow);
+      backdrop-filter: var(--glass-blur);
+      -webkit-backdrop-filter: var(--glass-blur);
+      transition: background 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .ios-subtle {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      transition: background 0.25s ease, border-color 0.25s ease, transform 0.15s ease;
+    }
+
+    .text-secondary {
+      color: var(--text-secondary);
+    }
+
+    /* Animação do anel de progresso */
+    .progress-ring-circle {
+      transition: stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1), stroke 0.3s ease;
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+    }
+
+    /* Animação de check estilo iOS */
+    @keyframes popIn {
+      0% { transform: scale(0.6); opacity: 0; }
+      70% { transform: scale(1.12); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .check-pop {
+      animation: popIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Feedback tátil ao pressionar item */
+    .tap-scale:active {
+      transform: scale(0.975);
+    }
+
+    /* Barra de rolagem discreta para o histórico */
+    .custom-scroll::-webkit-scrollbar {
+      width: 5px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: var(--border-color);
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Container Principal (Largura otimizada para iPhone) -->
+  <main class="w-full max-w-md flex flex-col gap-4 py-2">
+
+    <!-- Cabeçalho com Título, Data e Seletor de Temas -->
+    <header class="flex items-center justify-between px-1">
+      <div>
+        <h1 class="text-2xl font-bold tracking-tight">Glow Up 90 Dias</h1>
+        <p id="header-date" class="text-xs font-medium text-secondary capitalize mt-0.5"></p>
+      </div>
+
+      <!-- Alternador de Temas: Claro / Escuro / Vidro -->
+      <div class="ios-card rounded-full p-1 flex items-center gap-0.5" role="group" aria-label="Selecionar tema">
+        <button data-theme-btn="claro" class="theme-btn px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all" title="Tema Claro">
+          Claro
+        </button>
+        <button data-theme-btn="escuro" class="theme-btn px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all" title="Tema Escuro">
+          Escuro
+        </button>
+        <button data-theme-btn="vidro" class="theme-btn px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all" title="Tema Vidro">
+          Vidro
+        </button>
+      </div>
+    </header>
+
+    <!-- Controle Segmentado Estilo iOS (Abas: Hoje / Histórico) -->
+    <nav class="ios-card rounded-2xl p-1 grid grid-cols-2 gap-1" role="tablist">
+      <button id="tab-hoje" role="tab" aria-selected="true" class="tab-btn py-2 rounded-xl text-sm font-semibold transition-all">
+        Hoje
+      </button>
+      <button id="tab-historico" role="tab" aria-selected="false" class="tab-btn py-2 rounded-xl text-sm font-semibold transition-all">
+        Cronograma (91d)
+      </button>
+    </nav>
+
+    <!-- ===================================== -->
+    <!-- ABA 1: HOJE                           -->
+    <!-- ===================================== -->
+    <section id="view-hoje" class="flex flex-col gap-4">
+
+      <!-- Card do Progresso Geral do Desafio (04/01/2027 a 04/04/2027) -->
+      <div class="ios-card rounded-[24px] p-4 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-secondary">Desafio • 04/01 a 04/04/2027</span>
+            <p id="challenge-day-label" class="text-base font-bold mt-0.5">Carregando cronograma...</p>
+          </div>
+          <span id="challenge-overall-pct" class="px-2.5 py-1 rounded-full text-xs font-bold" style="background: var(--accent-soft); color: var(--accent);">
+            0%
+          </span>
+        </div>
+        <div class="w-full h-2.5 rounded-full overflow-hidden" style="background: var(--ring-track);">
+          <div id="challenge-progress-bar" class="h-full rounded-full transition-all duration-500" style="width: 0%; background: var(--accent);"></div>
+        </div>
+        <div class="flex items-center justify-between text-[11px] font-medium text-secondary">
+          <span id="challenge-countdown-sub">91 dias de foco total</span>
+          <span id="challenge-completed-days">0/91 dias 100%</span>
+        </div>
+      </div>
+
+      <!-- Card do Anel de Progresso -->
+      <div class="ios-card rounded-[28px] p-6 flex items-center justify-between gap-4">
+        <div class="flex flex-col gap-1.5">
+          <span class="text-xs font-semibold uppercase tracking-wider text-secondary">Progresso de Hoje</span>
+          <div class="flex items-baseline gap-1">
+            <span id="progress-percent" class="text-4xl font-extrabold tracking-tight">0%</span>
+          </div>
+          <p id="progress-message" class="text-sm font-medium text-secondary">
+            Toque nos itens abaixo para marcar.
+          </p>
+          <div class="mt-2 flex items-center gap-2">
+            <span id="today-streak-badge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold" style="background: var(--accent-soft); color: var(--accent);">
+              🔥 <span id="streak-count-mini">0</span> dias seguidos
+            </span>
+          </div>
+        </div>
+
+        <!-- SVG do Anel Circular -->
+        <div class="relative w-28 h-28 flex-shrink-0 flex items-center justify-center">
+          <svg class="w-full h-full" viewBox="0 0 120 120" aria-hidden="true">
+            <circle
+              cx="60"
+              cy="60"
+              r="50"
+              fill="none"
+              stroke="var(--ring-track)"
+              stroke-width="11"
+            />
+            <circle
+              id="progress-ring"
+              class="progress-ring-circle"
+              cx="60"
+              cy="60"
+              r="50"
+              fill="none"
+              stroke="var(--accent)"
+              stroke-width="11"
+              stroke-linecap="round"
+              stroke-dasharray="314.159"
+              stroke-dashoffset="314.159"
+            />
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center">
+            <span id="progress-fraction" class="text-lg font-bold">0/4</span>
+            <span class="text-[10px] font-medium text-secondary">feitos</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card da Lista de Tarefas Diárias -->
+      <div class="ios-card rounded-[28px] p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between px-2 pt-1">
+          <h2 class="text-sm font-semibold text-secondary uppercase tracking-wider">Metas Diárias</h2>
+          <button id="btn-mark-all" class="text-xs font-semibold hover:opacity-80 transition-opacity" style="color: var(--accent);">
+            Marcar tudo
+          </button>
+        </div>
+
+        <div id="checklist-container" class="flex flex-col gap-2.5">
+          <!-- Itens renderizados via JavaScript -->
+        </div>
+      </div>
+
+    </section>
+
+    <!-- ===================================== -->
+    <!-- ABA 2: HISTÓRICO / CRONOGRAMA (91D)   -->
+    <!-- ===================================== -->
+    <section id="view-historico" class="hidden flex-col gap-4">
+
+      <!-- Resumo Estatístico dos 91 Dias -->
+      <div class="grid grid-cols-3 gap-2.5">
+        <div class="ios-card rounded-2xl p-3.5 flex flex-col items-center text-center">
+          <span class="text-[11px] font-semibold text-secondary uppercase">Média</span>
+          <span id="stat-avg" class="text-xl font-extrabold mt-0.5">0%</span>
+        </div>
+        <div class="ios-card rounded-2xl p-3.5 flex flex-col items-center text-center">
+          <span class="text-[11px] font-semibold text-secondary uppercase">Dias 100%</span>
+          <span id="stat-perfect" class="text-xl font-extrabold mt-0.5">0</span>
+        </div>
+        <div class="ios-card rounded-2xl p-3.5 flex flex-col items-center text-center">
+          <span class="text-[11px] font-semibold text-secondary uppercase">Sequência</span>
+          <span id="stat-streak" class="text-xl font-extrabold mt-0.5">0d</span>
+        </div>
+      </div>
+
+      <!-- Aproveitamento por Item -->
+      <div class="ios-card rounded-[24px] p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between px-1">
+          <h2 class="text-xs font-semibold text-secondary uppercase tracking-wider">Aproveitamento por Item</h2>
+          <span class="text-[11px] text-secondary">Base: 91 dias</span>
+        </div>
+        <div id="item-stats-container" class="flex flex-col gap-2.5">
+          <!-- Barras de aproveitamento por item via JavaScript -->
+        </div>
+      </div>
+
+      <!-- Grade/Lista dos 91 Dias (04/01/2027 a 04/04/2027) -->
+      <div class="ios-card rounded-[28px] p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between px-1">
+          <div>
+            <h2 class="text-sm font-bold">Cronograma: 04/01 a 04/04/2027</h2>
+            <p class="text-[11px] text-secondary">91 dias • Toque em qualquer dia para editar</p>
+          </div>
+        </div>
+
+        <div id="history-list" class="flex flex-col gap-2 max-h-[48vh] overflow-y-auto custom-scroll pr-1">
+          <!-- Lista de 91 dias renderizada via JavaScript -->
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Rodapé Discreto -->
+    <footer class="text-center text-[11px] text-secondary py-1">
+      Glow Up 90 Dias • Salvo automaticamente neste aparelho
+    </footer>
+  </main>
+
+  <!-- Modal para Editar um Dia Passado (Sem alert/confirm) -->
+  <div id="edit-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center p-4 bg-black/40 backdrop-blur-sm">
+    <div class="ios-card w-full max-w-sm rounded-[28px] p-5 flex flex-col gap-4 animate-[popIn_0.2s_ease]">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 id="modal-title" class="text-base font-bold capitalize">Editar Dia</h3>
+          <p class="text-xs text-secondary">Alterne os itens concluídos nesta data</p>
+        </div>
+        <button id="modal-close" class="w-8 h-8 rounded-full ios-subtle flex items-center justify-center text-sm font-bold" aria-label="Fechar">
+          ✕
+        </button>
+      </div>
+
+      <div id="modal-items" class="flex flex-col gap-2.5">
+        <!-- Checkboxes do dia selecionado -->
+      </div>
+
+      <button id="modal-done" class="w-full py-3 rounded-2xl text-sm font-bold text-white transition-transform active:scale-[0.98]" style="background: var(--accent);">
+        Concluir Edição
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Configuração dos 4 itens monitorados
+     */
+    const ITEMS = [
+      {
+        id: 'dieta',
+        label: 'Dieta',
+        subtitle: 'Alimentação dentro do plano',
+        color: '#f97316',
+        bgSoft: 'rgba(249, 115, 22, 0.14)',
+        icon: `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v18m0-18c-3.5 0-6 2.5-6 6 0 2.5 1.5 4.5 3.5 5.5L9 21h6l-.5-6.5c2-1 3.5-3 3.5-5.5 0-3.5-2.5-6-6-6z"/></svg>`
+      },
+      {
+        id: 'treino',
+        label: 'Treino',
+        subtitle: 'Musculação / força do dia',
+        color: '#3b82f6',
+        bgSoft: 'rgba(59, 130, 246, 0.14)',
+        icon: `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6.5 6.5v11M17.5 6.5v11M4 9v6M20 9v6M6.5 12h11"/></svg>`
+      },
+      {
+        id: 'cardio',
+        label: 'Cardio',
+        subtitle: 'Caminhada, corrida ou bike',
+        color: '#ec4899',
+        bgSoft: 'rgba(236, 72, 153, 0.14)',
+        icon: `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>`
+      },
+      {
+        id: 'estudo',
+        label: 'Estudo',
+        subtitle: 'Leitura, curso ou revisão do dia',
+        color: '#8b5cf6',
+        bgSoft: 'rgba(139, 92, 246, 0.14)',
+        icon: `<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>`
+      }
+    ];
+
+    const STORAGE_KEY_DATA = 'glow_up_90_dias_data_v1';
+    const STORAGE_KEY_THEME = 'ios_checklist_theme_v1';
+    const RING_CIRCUMFERENCE = 2 * Math.PI * 50; // r=50
+
+    // Cronograma oficial: 04/01/2027 até 04/04/2027 (91 dias)
+    const CHALLENGE_START = new Date(2027, 0, 4); // Janeiro é 0
+    const CHALLENGE_END = new Date(2027, 3, 4);   // Abril é 3
+    CHALLENGE_START.setHours(0, 0, 0, 0);
+    CHALLENGE_END.setHours(0, 0, 0, 0);
+    const TOTAL_CHALLENGE_DAYS = Math.round((CHALLENGE_END - CHALLENGE_START) / (1000 * 60 * 60 * 24)) + 1; // 91
+
+    let stateData = {};
+    let currentTheme = 'claro';
+    let currentTab = 'hoje';
+    let editingDateKey = null;
+
+    /**
+     * Formata uma data para chave YYYY-MM-DD (fuso local)
+     */
+    function toDateKey(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const d = String(date.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    /**
+     * Retorna os dados de um dia específico (com fallback vazio)
+     */
+    function getDayData(dateKey) {
+      return stateData[dateKey] || { dieta: false, treino: false, cardio: false, estudo: false };
+    }
+
+    /**
+     * Carrega dados e tema do localStorage
+     */
+    function loadStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_DATA);
+        stateData = raw ? JSON.parse(raw) : {};
+      } catch (err) {
+        console.error('Erro ao ler dados:', err);
+        stateData = {};
+      }
+
+      try {
+        const savedTheme = localStorage.getItem(STORAGE_KEY_THEME);
+        if (savedTheme && ['claro', 'escuro', 'vidro'].includes(savedTheme)) {
+          currentTheme = savedTheme;
+        }
+      } catch (err) {
+        console.error('Erro ao ler tema:', err);
+      }
+    }
+
+    /**
+     * Salva dados no localStorage
+     */
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(stateData));
+      } catch (err) {
+        console.error('Erro ao salvar dados:', err);
+      }
+    }
+
+    /**
+     * Aplica o tema selecionado e atualiza a barra de status do iOS
+     */
+    function applyTheme(theme) {
+      currentTheme = theme;
+      document.documentElement.setAttribute('data-theme', theme);
+      try {
+        localStorage.setItem(STORAGE_KEY_THEME, theme);
+      } catch (err) {
+        console.error(err);
+      }
+
+      const metaTheme = document.getElementById('theme-color-meta');
+      if (metaTheme) {
+        metaTheme.setAttribute('content', theme === 'escuro' ? '#000000' : theme === 'vidro' ? '#c3dafe' : '#f2f2f7');
+      }
+
+      document.querySelectorAll('.theme-btn').forEach(btn => {
+        const isActive = btn.dataset.themeBtn === theme;
+        if (isActive) {
+          btn.style.background = 'var(--accent)';
+          btn.style.color = '#ffffff';
+        } else {
+          btn.style.background = 'transparent';
+          btn.style.color = 'var(--text-secondary)';
+        }
+      });
+    }
+
+    /**
+     * Calcula quantos itens estão concluídos em um dia
+     */
+    function countCompleted(dayObj) {
+      return ITEMS.reduce((acc, item) => acc + (dayObj[item.id] ? 1 : 0), 0);
+    }
+
+    /**
+     * Atualiza o card de status e a barra de progresso geral dos 91 dias
+     */
+    function updateChallengeOverview() {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+
+      const msPerDay = 1000 * 60 * 60 * 24;
+      const diffFromStart = Math.round((today - CHALLENGE_START) / msPerDay);
+      const dayNumber = diffFromStart + 1;
+
+      const labelEl = document.getElementById('challenge-day-label');
+      const subEl = document.getElementById('challenge-countdown-sub');
+
+      if (diffFromStart < 0) {
+        const daysLeft = Math.abs(diffFromStart);
+        labelEl.textContent = daysLeft === 1 ? 'Começa amanhã!' : `Faltam ${daysLeft} dias para começar`;
+        subEl.textContent = 'Início em 04/01/2027 • Pré-aquecimento';
+      } else if (dayNumber <= TOTAL_CHALLENGE_DAYS) {
+        const remaining = TOTAL_CHALLENGE_DAYS - dayNumber;
+        labelEl.textContent = `Dia ${dayNumber} de ${TOTAL_CHALLENGE_DAYS}`;
+        subEl.textContent = remaining === 0 ? 'Último dia do desafio!' : `Faltam ${remaining} dias para concluir`;
+      } else {
+        labelEl.textContent = 'Desafio concluído! (91/91)';
+        subEl.textContent = 'Encerrado em 04/04/2027';
+      }
+
+      let totalDone = 0;
+      let perfectDays = 0;
+      for (let i = 0; i < TOTAL_CHALLENGE_DAYS; i++) {
+        const d = new Date(CHALLENGE_START);
+        d.setDate(CHALLENGE_START.getDate() + i);
+        const dayObj = getDayData(toDateKey(d));
+        const c = countCompleted(dayObj);
+        totalDone += c;
+        if (c === ITEMS.length) perfectDays++;
+      }
+
+      const overallPct = Math.round((totalDone / (TOTAL_CHALLENGE_DAYS * ITEMS.length)) * 100);
+      document.getElementById('challenge-overall-pct').textContent = `${overallPct}%`;
+      document.getElementById('challenge-progress-bar').style.width = `${overallPct}%`;
+      document.getElementById('challenge-completed-days').textContent = `${perfectDays}/${TOTAL_CHALLENGE_DAYS} dias 100%`;
+    }
+
+    /**
+     * Calcula a sequência atual (streak) de dias com 100% concluído
+     */
+    function calculateStreak() {
+      let streak = 0;
+      const cursor = new Date();
+      cursor.setHours(0, 0, 0, 0);
+
+      // Se hoje ainda não estiver 100%, começa a contar de ontem
+      const todayKey = toDateKey(cursor);
+      if (countCompleted(getDayData(todayKey)) < ITEMS.length) {
+        cursor.setDate(cursor.getDate() - 1);
+      }
+
+      while (true) {
+        const key = toDateKey(cursor);
+        if (countCompleted(getDayData(key)) === ITEMS.length) {
+          streak++;
+          cursor.setDate(cursor.getDate() - 1);
+        } else {
+          break;
+        }
+      }
+      return streak;
+    }
+
+    /**
+     * Alterna um item de um dia específico e re-renderiza
+     */
+    function toggleItem(dateKey, itemId) {
+      const day = { ...getDayData(dateKey) };
+      day[itemId] = !day[itemId];
+      stateData[dateKey] = day;
+      saveData();
+      renderToday();
+      renderHistory();
+      if (editingDateKey === dateKey) {
+        renderModalItems(dateKey);
+      }
+    }
+
+    /**
+     * Marca ou desmarca todos os itens de hoje
+     */
+    function toggleAllToday() {
+      const todayKey = toDateKey(new Date());
+      const day = getDayData(todayKey);
+      const allDone = countCompleted(day) === ITEMS.length;
+      stateData[todayKey] = {
+        dieta: !allDone,
+        treino: !allDone,
+        cardio: !allDone,
+        estudo: !allDone
+      };
+      saveData();
+      renderToday();
+      renderHistory();
+    }
+
+    /**
+     * Renderiza a aba "Hoje"
+     */
+    function renderToday() {
+      const today = new Date();
+      const todayKey = toDateKey(today);
+      const dayData = getDayData(todayKey);
+      const doneCount = countCompleted(dayData);
+      const percent = Math.round((doneCount / ITEMS.length) * 100);
+
+      // Data no cabeçalho
+      const dateStr = today.toLocaleDateString('pt-BR', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long'
+      });
+      document.getElementById('header-date').textContent = dateStr;
+
+      // Anel e textos de progresso
+      const ring = document.getElementById('progress-ring');
+      const offset = RING_CIRCUMFERENCE - (percent / 100) * RING_CIRCUMFERENCE;
+      ring.style.strokeDashoffset = offset;
+
+      document.getElementById('progress-percent').textContent = `${percent}%`;
+      document.getElementById('progress-fraction').textContent = `${doneCount}/${ITEMS.length}`;
+      document.getElementById('streak-count-mini').textContent = calculateStreak();
+
+      const msgEl = document.getElementById('progress-message');
+      if (doneCount === 0) msgEl.textContent = 'Vamos começar o dia com foco!';
+      else if (doneCount === 1) msgEl.textContent = 'Ótimo início! Faltam 3 metas.';
+      else if (doneCount === 2) msgEl.textContent = 'Metade concluída! Faltam 2 metas.';
+      else if (doneCount === 3) msgEl.textContent = 'Quase lá! Só mais uma meta.';
+      else msgEl.textContent = 'Dia perfeito! Todas as metas batidas.';
+
+      const markAllBtn = document.getElementById('btn-mark-all');
+      markAllBtn.textContent = doneCount === ITEMS.length ? 'Desmarcar tudo' : 'Marcar tudo';
+
+      // Atualiza barra geral dos 91 dias
+      updateChallengeOverview();
+
+      // Lista de tarefas
+      const container = document.getElementById('checklist-container');
+      container.innerHTML = '';
+
+      ITEMS.forEach(item => {
+        const checked = !!dayData[item.id];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ios-subtle tap-scale w-full rounded-2xl p-3.5 flex items-center justify-between gap-3 text-left';
+        btn.innerHTML = `
+          <div class="flex items-center gap-3.5">
+            <div class="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0" style="background: ${item.bgSoft}; color: ${item.color};">
+              ${item.icon}
+            </div>
+            <div>
+              <div class="text-[15px] font-semibold ${checked ? 'line-through opacity-60' : ''}">${item.label}</div>
+              <div class="text-xs text-secondary">${item.subtitle}</div>
+            </div>
+          </div>
+          <div class="w-7 h-7 rounded-full flex items-center justify-center border-2 transition-all flex-shrink-0"
+               style="${checked ? `background: var(--accent); border-color: var(--accent);` : `border-color: var(--text-secondary); opacity: 0.45;`}">
+            ${checked ? `<svg class="w-4 h-4 text-white check-pop" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>` : ''}
+          </div>
+        `;
+        btn.addEventListener('click', () => toggleItem(todayKey, item.id));
+        container.appendChild(btn);
+      });
+    }
+
+    /**
+     * Renderiza a aba "Cronograma (91 dias): 04/01/2027 a 04/04/2027"
+     */
+    function renderHistory() {
+      const listEl = document.getElementById('history-list');
+      listEl.innerHTML = '';
+
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const todayKey = toDateKey(today);
+
+      const totalPossible = TOTAL_CHALLENGE_DAYS * ITEMS.length;
+      let totalDone = 0;
+      let perfectDays = 0;
+      const itemCounts = { dieta: 0, treino: 0, cardio: 0, estudo: 0 };
+
+      for (let i = 0; i < TOTAL_CHALLENGE_DAYS; i++) {
+        const d = new Date(CHALLENGE_START);
+        d.setDate(CHALLENGE_START.getDate() + i);
+        const key = toDateKey(d);
+        const dayObj = getDayData(key);
+        const count = countCompleted(dayObj);
+        const pct = Math.round((count / ITEMS.length) * 100);
+        const dayNum = i + 1;
+        const isToday = key === todayKey;
+
+        totalDone += count;
+        if (count === ITEMS.length) perfectDays++;
+        ITEMS.forEach(item => {
+          if (dayObj[item.id]) itemCounts[item.id]++;
+        });
+
+        const dateLabel = d.toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' });
+
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'ios-subtle tap-scale w-full rounded-2xl p-3 flex items-center justify-between gap-2 text-left';
+        if (isToday) {
+          row.style.borderColor = 'var(--accent)';
+        }
+        row.innerHTML = `
+          <div class="flex flex-col flex-shrink-0">
+            <span class="text-sm font-semibold capitalize">
+              Dia ${dayNum}${isToday ? ' • Hoje' : ''}
+            </span>
+            <span class="text-[11px] text-secondary">${dateLabel} • ${pct}%</span>
+          </div>
+          <div class="flex items-center justify-end flex-wrap gap-1.5">
+            ${ITEMS.map(item => `
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold transition-all"
+                    style="${dayObj[item.id]
+                      ? `background: ${item.bgSoft}; color: ${item.color};`
+                      : `background: transparent; color: var(--text-secondary); opacity: 0.45; border: 1px solid var(--border-color);`}">
+                ${item.label}
+              </span>
+            `).join('')}
+          </div>
+        `;
+        row.addEventListener('click', () => openEditModal(key, d, dayNum));
+        listEl.appendChild(row);
+      }
+
+      const avgPct = Math.round((totalDone / totalPossible) * 100);
+      document.getElementById('stat-avg').textContent = `${avgPct}%`;
+      document.getElementById('stat-perfect').textContent = `${perfectDays}`;
+      document.getElementById('stat-streak').textContent = `${calculateStreak()}d`;
+
+      // Renderiza barras de aproveitamento por item
+      const itemStatsEl = document.getElementById('item-stats-container');
+      itemStatsEl.innerHTML = ITEMS.map(item => {
+        const done = itemCounts[item.id];
+        const pct = Math.round((done / TOTAL_CHALLENGE_DAYS) * 100);
+        return `
+          <div class="flex flex-col gap-1">
+            <div class="flex items-center justify-between text-xs font-semibold">
+              <span class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full" style="background: ${item.color};"></span>
+                ${item.label}
+              </span>
+              <span class="text-secondary">${done}/${TOTAL_CHALLENGE_DAYS} (${pct}%)</span>
+            </div>
+            <div class="w-full h-2 rounded-full overflow-hidden" style="background: var(--ring-track);">
+              <div class="h-full rounded-full transition-all duration-500" style="width: ${pct}%; background: ${item.color};"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /**
+     * Abre o modal para editar um dia do cronograma
+     */
+    function openEditModal(dateKey, dateObj, dayNum) {
+      editingDateKey = dateKey;
+      const modal = document.getElementById('edit-modal');
+      const title = document.getElementById('modal-title');
+      const formattedDate = dateObj.toLocaleDateString('pt-BR', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long'
+      });
+      title.textContent = dayNum ? `Dia ${dayNum} • ${formattedDate}` : formattedDate;
+      renderModalItems(dateKey);
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    /**
+     * Renderiza os itens dentro do modal de edição
+     */
+    function renderModalItems(dateKey) {
+      const dayObj = getDayData(dateKey);
+      const container = document.getElementById('modal-items');
+      container.innerHTML = '';
+
+      ITEMS.forEach(item => {
+        const checked = !!dayObj[item.id];
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ios-subtle tap-scale w-full rounded-2xl p-3 flex items-center justify-between text-left';
+        btn.innerHTML = `
+          <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl flex items-center justify-center" style="background: ${item.bgSoft}; color: ${item.color};">
+              ${item.icon}
+            </div>
+            <span class="text-sm font-semibold">${item.label}</span>
+          </div>
+          <div class="w-6 h-6 rounded-full flex items-center justify-center border-2"
+               style="${checked ? `background: var(--accent); border-color: var(--accent);` : `border-color: var(--text-secondary); opacity: 0.45;`}">
+            ${checked ? `<svg class="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>` : ''}
+          </div>
+        `;
+        btn.addEventListener('click', () => toggleItem(dateKey, item.id));
+        container.appendChild(btn);
+      });
+    }
+
+    function closeEditModal() {
+      editingDateKey = null;
+      const modal = document.getElementById('edit-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    /**
+     * Troca entre as abas "Hoje" e "Histórico"
+     */
+    function switchTab(tab) {
+      currentTab = tab;
+      const hojeBtn = document.getElementById('tab-hoje');
+      const histBtn = document.getElementById('tab-historico');
+      const hojeView = document.getElementById('view-hoje');
+      const histView = document.getElementById('view-historico');
+
+      if (tab === 'hoje') {
+        hojeView.classList.remove('hidden');
+        hojeView.classList.add('flex');
+        histView.classList.add('hidden');
+        histView.classList.remove('flex');
+        hojeBtn.style.background = 'var(--bg-subtle)';
+        hojeBtn.style.color = 'var(--text-primary)';
+        histBtn.style.background = 'transparent';
+        histBtn.style.color = 'var(--text-secondary)';
+      } else {
+        histView.classList.remove('hidden');
+        histView.classList.add('flex');
+        hojeView.classList.add('hidden');
+        hojeView.classList.remove('flex');
+        histBtn.style.background = 'var(--bg-subtle)';
+        histBtn.style.color = 'var(--text-primary)';
+        hojeBtn.style.background = 'transparent';
+        hojeBtn.style.color = 'var(--text-secondary)';
+        renderHistory();
+      }
+    }
+
+    /**
+     * Inicialização da aplicação
+     */
+    window.addEventListener('DOMContentLoaded', () => {
+      loadStorage();
+      applyTheme(currentTheme);
+      switchTab('hoje');
+      renderToday();
+      renderHistory();
+
+      // Eventos de tema
+      document.querySelectorAll('.theme-btn').forEach(btn => {
+        btn.addEventListener('click', () => applyTheme(btn.dataset.themeBtn));
+      });
+
+      // Eventos de abas
+      document.getElementById('tab-hoje').addEventListener('click', () => switchTab('hoje'));
+      document.getElementById('tab-historico').addEventListener('click', () => switchTab('historico'));
+
+      // Marcar / desmarcar tudo hoje
+      document.getElementById('btn-mark-all').addEventListener('click', toggleAllToday);
+
+      // Fechar modal
+      document.getElementById('modal-close').addEventListener('click', closeEditModal);
+      document.getElementById('modal-done').addEventListener('click', closeEditModal);
+      document.getElementById('edit-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'edit-modal') closeEditModal();
+      });
+    });
+  </script>
+</body>
+</html>
